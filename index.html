@@ -2086,7 +2086,7 @@ function boot() {
 boot();
 
 /* ===== منع النسخة القديمة ===== */
-const BUILD_STAMP = "2026-12-11T15:12";
+const BUILD_STAMP = "2026-12-11T15:20";
 (function () {
   try {
     if ("serviceWorker" in navigator) {
@@ -2103,6 +2103,56 @@ const BUILD_STAMP = "2026-12-11T15:12";
       location.replace(location.pathname + "?v=" + encodeURIComponent(j.v));
     }).catch(function () {});
   } catch (e) {}
+})();
+
+/* ===== MKT_PTR: اسحب لتحت في أول الصفحة = تحديث كامل من غير كاش ===== */
+(function () {
+  let sy = 0, active = false, dist = 0, bar = null;
+  function hardReload() {
+    const u = location.pathname + "?r=" + Date.now() + (location.hash || "");
+    location.replace(u);
+  }
+  window.__mktHardReload = hardReload;
+  function ensureBar() {
+    if (bar) return bar;
+    bar = document.createElement("div");
+    bar.style.cssText = "position:fixed;top:0;left:0;right:0;height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#10302A;color:#fff;font-size:12.5px;z-index:99999;transition:height .12s ease;font-family:inherit";
+    document.body.appendChild(bar);
+    return bar;
+  }
+  function reset() { active = false; dist = 0; if (bar) { bar.style.height = "0px"; bar.textContent = ""; } }
+  document.addEventListener("touchstart", function (e) {
+    if (e.touches.length !== 1) { active = false; return; }
+    const y = (document.scrollingElement || document.documentElement).scrollTop || window.scrollY || 0;
+    if (y > 0) { active = false; return; }
+    if (e.target && e.target.closest && e.target.closest("input,textarea,select")) { active = false; return; }
+    sy = e.touches[0].clientY; active = true; dist = 0;
+  }, { passive: true });
+  document.addEventListener("touchmove", function (e) {
+    if (!active) return;
+    const dy = e.touches[0].clientY - sy;
+    if (dy <= 0) { reset(); return; }
+    const y = (document.scrollingElement || document.documentElement).scrollTop || window.scrollY || 0;
+    if (y > 0) { reset(); return; }
+    dist = Math.min(dy * 0.55, 90);
+    const b = ensureBar();
+    b.style.height = Math.max(0, Math.min(dist, 56)) + "px";
+    b.textContent = dist >= 60 ? "سيب لتحديث البرنامج" : "اسحب لتحت للتحديث";
+    if (dy > 8 && e.cancelable) e.preventDefault();
+  }, { passive: false });
+  document.addEventListener("touchend", function () {
+    if (!active) return;
+    if (dist >= 60) {
+      const b = ensureBar();
+      b.textContent = "جارٍ التحديث…"; b.style.height = "56px";
+      setTimeout(hardReload, 120);
+    } else reset();
+  }, { passive: true });
+  document.addEventListener("touchcancel", reset, { passive: true });
+  document.addEventListener("keydown", function (e) {
+    const k = (e.key || "").toLowerCase();
+    if (e.key === "F5" || (e.ctrlKey && k === "r") || (e.metaKey && k === "r")) { e.preventDefault(); hardReload(); }
+  });
 })();
 </script>
 </body>
