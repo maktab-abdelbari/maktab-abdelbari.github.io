@@ -522,14 +522,20 @@ function nkey(s){ return String(s||"").replace(/[أإآ]/g,"ا").replace(/ى/g,"
    full: الاسم اللي بيطلع في السجل والتوقيع والطباعة.
    short: الاسم في شريط الداخل فوق.  title: اللقب تحت الاسم. */
 const NAMES = [
-  { k: "فتحي صلاح",       full: "فتحي بيه صلاح المحامي",       short: "فتحي بيه صلاح",       title: "المحامي" },
-  { k: "محمد عبد الباري",  full: "محمد بيه عبد الباري المحامي",  short: "محمد بيه عبد الباري",  title: "المحامي" },
-  { k: "مصطفى كمال",      full: "مصطفى بيه كمال المحامي",      short: "مصطفى بيه كمال",      title: "المحامي" },
-  { k: "وليد توفيق",      full: "وليد بيه توفيق المحامي",      short: "وليد بيه توفيق",      title: "المحامي" },
-  { k: "رحمة محمد",       full: "المستشارة رحمة محمد",         short: "رحمة محمد",           title: "المستشارة" }
+  { k: ["فتحي صلاح الدين", "فتحي صلاح", "فتحي"],  full: "فتحي بيه صلاح المحامي",       short: "فتحي بيه صلاح",       title: "المحامي" },
+  { k: ["محمد عبد الباري", "محمد عبدالباري"],      full: "محمد بيه عبد الباري المحامي",  short: "محمد بيه عبد الباري",  title: "المحامي" },
+  { k: ["مصطفى كمال"],                             full: "مصطفى بيه كمال المحامي",      short: "مصطفى بيه كمال",      title: "المحامي" },
+  { k: ["وليد توفيق"],                             full: "وليد بيه توفيق المحامي",      short: "وليد بيه توفيق",      title: "المحامي" },
+  { k: ["رحمة محمد", "رحمة"],                      full: "المستشارة رحمة محمد",         short: "رحمة محمد",           title: "المستشارة" }
 ];
-function nameEntry(n){ const k = nkey(n); if (!k) return null;
-  for (let i=0;i<NAMES.length;i++){ if (nkey(NAMES[i].k) === k) return NAMES[i]; } return null; }
+function aliases(e) { return Array.isArray(e.k) ? e.k : [e.k]; }
+function nameEntry(n) {
+  const k = nkey(n);
+  if (!k) return null;
+  for (let i = 0; i < NAMES.length; i++) { const a = aliases(NAMES[i]); for (let j = 0; j < a.length; j++) { if (nkey(a[j]) === k) return NAMES[i]; } }
+  for (let i = 0; i < NAMES.length; i++) { const a = aliases(NAMES[i]); for (let j = 0; j < a.length; j++) { const ka = nkey(a[j]); if (ka && (k.indexOf(ka) === 0 || ka.indexOf(k) === 0)) return NAMES[i]; } }
+  return null;
+}
 function dispName(n, t){ const e = nameEntry(n); return e ? e.full : (String(n||"") + (t ? " " + t : "")); }
 function dispShort(n){ const e = nameEntry(n); return e ? e.short : String(n||""); }
 function dispTitle(n, t){ const e = nameEntry(n); return e ? e.title : (t || ""); }
@@ -2080,7 +2086,7 @@ function boot() {
 boot();
 
 /* ===== منع النسخة القديمة ===== */
-const BUILD_STAMP = "2026-12-11T15:05";
+const BUILD_STAMP = "2026-12-11T15:12";
 (function () {
   try {
     if ("serviceWorker" in navigator) {
