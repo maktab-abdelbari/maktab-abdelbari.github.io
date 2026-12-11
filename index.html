@@ -2160,14 +2160,14 @@ Sync.push = function () {
 
 Sync.pull = function (cb) {
   if (!AUTH.ok || !AUTH.token) { if (cb) cb(false); return; }
-  const since = Sync._since || 0;
+  const since = Sync._sinceTs || "1970-01-01T00:00:00Z";
   SB.pull(AUTH.token, since).then(function (d) {
     if (!d || !d.ok) { Sync.setStatus("err", "تعذر التحديث"); if (cb) cb(false); return; }
     let changed = false, max = since;
     (d.records || []).forEach(function (row) {
       const rec = row.data || {};
       if (!rec.id) rec.id = row.id;
-      max = Math.max(max, row.updated_at || 0);
+      if (row.server_ts && String(row.server_ts) > String(max)) max = row.server_ts;
       if (row.coll === "log") {
         db.log = db.log || [];
         if (!db.log.some(function (x) { return x.id === rec.id; })) { db.log.unshift(rec); changed = true; }
@@ -2183,7 +2183,7 @@ Sync.pull = function (cb) {
       Sync.remoteIds = Sync.remoteIds || {};
       Sync.remoteIds[row.coll + "|" + row.id] = 1;
     });
-    Sync._since = max;
+    Sync._sinceTs = max;
     if (changed) { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
     Sync.setStatus("ok", "متزامن مع باقي الأجهزة");
     if (cb) cb(changed);
@@ -2192,7 +2192,7 @@ Sync.pull = function (cb) {
 boot();
 
 /* ===== منع النسخة القديمة ===== */
-const BUILD_STAMP = "2026-12-11T18:02";
+const BUILD_STAMP = "2026-12-11T18:10";
 (function () {
   try {
     if ("serviceWorker" in navigator) {
