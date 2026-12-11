@@ -516,18 +516,35 @@ function mergeRemote(remote) {
 /* ================= ui helpers ================= */
 let toastT = null;
 function initialOf(n) { const t = String(n || "").trim(); return t ? t.charAt(0) : "؟"; }
+function nkey(s){ return String(s||"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/[0-9٠-٩]/g,"").replace(/\s+/g,"").trim(); }
+/* ===== أسماء العرض =====
+   عدّل الاسم من هنا بس. المفتاح: الاسم المسجل في الحساب بدون الأرقام.
+   full: الاسم اللي بيطلع في السجل والتوقيع والطباعة.
+   short: الاسم في شريط الداخل فوق.  title: اللقب تحت الاسم. */
+const NAMES = [
+  { k: "فتحي صلاح",       full: "فتحي بيه صلاح المحامي",       short: "فتحي بيه صلاح",       title: "المحامي" },
+  { k: "محمد عبد الباري",  full: "محمد بيه عبد الباري المحامي",  short: "محمد بيه عبد الباري",  title: "المحامي" },
+  { k: "مصطفى كمال",      full: "مصطفى بيه كمال المحامي",      short: "مصطفى بيه كمال",      title: "المحامي" },
+  { k: "وليد توفيق",      full: "وليد بيه توفيق المحامي",      short: "وليد بيه توفيق",      title: "المحامي" },
+  { k: "رحمة محمد",       full: "المستشارة رحمة محمد",         short: "رحمة محمد",           title: "المستشارة" }
+];
+function nameEntry(n){ const k = nkey(n); if (!k) return null;
+  for (let i=0;i<NAMES.length;i++){ if (nkey(NAMES[i].k) === k) return NAMES[i]; } return null; }
+function dispName(n, t){ const e = nameEntry(n); return e ? e.full : (String(n||"") + (t ? " " + t : "")); }
+function dispShort(n){ const e = nameEntry(n); return e ? e.short : String(n||""); }
+function dispTitle(n, t){ const e = nameEntry(n); return e ? e.title : (t || ""); }
 function myTitle() { return AUTH.title || (AUTH.role === "owner" ? "المحامي" : "موظف المكتب"); }
 function userChip() {
   if (!AUTH.ok) return "";
-  return '<div class="uchip" title="الداخل الآن"><div class="av">' + esc(initialOf(AUTH.name)) + "</div>" +
-    '<div class="txt"><div class="nm">' + esc(AUTH.name) + '</div><div class="tt">' + esc(myTitle()) + "</div></div></div>";
+  return '<div class="uchip" title="الداخل الآن"><div class="av">' + esc(initialOf(dispShort(AUTH.name))) + "</div>" +
+    '<div class="txt"><div class="nm">' + esc(dispShort(AUTH.name)) + '</div><div class="tt">' + esc(dispTitle(AUTH.name, myTitle())) + "</div></div></div>";
 }
 function mUserChip() {
   if (!AUTH.ok) return "";
-  return '<div class="av">' + esc(initialOf(AUTH.name)) + "</div>" +
-    '<div class="txt" style="min-width:0"><div class="nm">' + esc(AUTH.name) + '</div><div class="tt">' + esc(myTitle()) + "</div></div>";
+  return '<div class="av">' + esc(initialOf(dispShort(AUTH.name))) + "</div>" +
+    '<div class="txt" style="min-width:0"><div class="nm">' + esc(dispShort(AUTH.name)) + '</div><div class="tt">' + esc(dispTitle(AUTH.name, myTitle())) + "</div></div>";
 }
-function personText(n, t) { return esc(n || "") + (t ? " · " + esc(t) : ""); }
+function personText(n, t) { return esc(dispName(n, t)); }
 function byLine(r) {
   if (!r) return "";
   const c = r.cBy || "", m = r.mBy || "";
@@ -1540,7 +1557,7 @@ function loadSignLog() {
         const d = new Date(x.at || 0);
         const ds = fmtDateShort(d.toISOString().slice(0, 10)) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
         return '<div style="display:flex;gap:8px;padding:5px 0;border-bottom:1px solid var(--line2);flex-wrap:wrap">' +
-          '<div style="flex:1;min-width:120px;color:var(--txt)">' + esc(x.n || "") + "</div>" +
+          '<div style="flex:1;min-width:120px;color:var(--txt)">' + esc(dispName(x.n || "", "")) + "</div>" +
           "<div>" + esc(x.label || "جهاز") + "</div><div>" + esc(ds) + "</div></div>";
       }).join("");
   });
