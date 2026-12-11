@@ -2176,12 +2176,14 @@ Sync.pull = function (cb) {
       db[row.coll] = db[row.coll] || [];
       const cur = db[row.coll].filter(function (x) { return x.id === row.id; })[0];
       if (!cur) { db[row.coll].push(rec); changed = true; }
-      else if ((row.updated_at || 0) >= (cur.updatedAt || 0)) {
+      else if ((row.updated_at || 0) > (cur.updatedAt || 0)) {
         if (JSON.stringify(cur) !== JSON.stringify(rec)) { Object.assign(cur, rec); changed = true; }
       }
       if (row.deleted && cur && !cur.del) { cur.del = true; changed = true; }
       Sync.remoteIds = Sync.remoteIds || {};
       Sync.remoteIds[row.coll + "|" + row.id] = 1;
+      Sync._pushed = Sync._pushed || {};
+      Sync._pushed[row.coll + "|" + row.id] = (cur && cur.updatedAt) || rec.updatedAt || 0;
     });
     Sync._sinceTs = max;
     if (changed) { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
@@ -2192,7 +2194,7 @@ Sync.pull = function (cb) {
 boot();
 
 /* ===== منع النسخة القديمة ===== */
-const BUILD_STAMP = "2026-12-11T18:10";
+const BUILD_STAMP = "2026-12-11T18:20";
 (function () {
   try {
     if ("serviceWorker" in navigator) {
