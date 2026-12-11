@@ -999,7 +999,7 @@ function viewHome() {
   h += '<div class="stats">' +
     statCard("قضايا متداولة", num(active.length), "", "", "#/cases") +
     statCard("جلسات هذا الأسبوع", num(week.length), "", week.length ? "alert" : "", "#/sessions") +
-    statCard("مهام تحتاج إنجاز", num(td.length), "", td.length ? "alert" : "", "#/tasks") +
+    statCard("المهام", num(td.length), (db.tasks.filter(alive).filter(t => t.done).length ? "تمت " + num(db.tasks.filter(alive).filter(t => t.done).length) : ""), td.length ? "alert" : "", "#/tasks") +
     statCard("أتعاب مستحقة", num(due), "ج.م", "", "#/money") + "</div>";
   h += '<div class="cols"><div class="card"><div class="hd"><h3>أقرب الجلسات</h3><div class="sp"></div>' +
     '<a class="btn sm ghost" href="#/sessions">الكل</a></div><div class="bd tight">';
@@ -1366,22 +1366,28 @@ function taskRow(t) {
     (t.done ? '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9 17.5 20 6.5"/></svg>'
       : '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/></svg>') + "</div>" +
     '<div class="main"><div class="t" style="' + (t.done ? "text-decoration:line-through;color:#8c8880" : "") + '">' + esc(t.title) +
-    (t.priority === "عاجلة" ? ' <span class="chip bad">عاجلة</span>' : "") + "</div>" +
+    (t.priority === "عاجلة" ? ' <span class="chip bad">عاجلة</span>' : "") +
+    (t.done ? ' <span class="chip ok">تمت</span>' : "") + "</div>" +
     '<div class="d">' + (c ? "<span>" + esc(caseName(c)) + "</span>" : "") + (t.note ? "<span>" + esc(t.note) + "</span>" : "") +
     (t.cBy ? "<span>" + esc(t.cBy) + "</span>" : "") + "</div></div>" +
     '<div class="end">' + (t.due ? '<div class="days ' + (od ? "now" : relClass(t.due)) + '">' + esc(fmtDateShort(t.due)) + "</div>" : "") + "</div></div>";
 }
-let taskTab = "open";
+let taskTab = "all";
 function viewTasks() {
-  let list = db.tasks.filter(alive);
-  list = taskTab === "done" ? list.filter(t => t.done) : list.filter(t => !t.done);
+  const allTasks = db.tasks.filter(alive);
+  const openN = allTasks.filter(t => !t.done).length, doneN = allTasks.filter(t => t.done).length;
+  let list = allTasks;
+  if (taskTab === "done") list = allTasks.filter(t => t.done);
+  else if (taskTab === "open") list = allTasks.filter(t => !t.done);
   list.sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
   let h = pageHead("المهام", '<button class="btn pri" data-act="new-task">' + I.plus + " مهمة</button>");
-  h += '<div class="tabs"><button data-act="task-tab" data-v="open" class="' + (taskTab === "open" ? "on" : "") + '">مفتوحة</button>' +
-    '<button data-act="task-tab" data-v="done" class="' + (taskTab === "done" ? "on" : "") + '">منجزة</button></div>';
+  h += '<div class="tabs">' +
+    '<button data-act="task-tab" data-v="all" class="' + (taskTab === "all" ? "on" : "") + '">الكل (' + (openN + doneN) + ')</button>' +
+    '<button data-act="task-tab" data-v="open" class="' + (taskTab === "open" ? "on" : "") + '">مفتوحة (' + openN + ')</button>' +
+    '<button data-act="task-tab" data-v="done" class="' + (taskTab === "done" ? "on" : "") + '">تمت (' + doneN + ')</button></div>';
   h += '<div class="card"><div class="bd tight">' +
     (list.length ? '<div class="rows">' + list.map(taskRow).join("") + "</div>"
-      : emptyBox(taskTab === "done" ? "لا مهام منجزة" : "لا مهام مفتوحة", "سجل الأعمال الإدارية: تجديد توكيل، إعلان، مستندات، مواعيد.",
+      : emptyBox(taskTab === "done" ? "لا مهام منجزة" : taskTab === "all" ? "لا مهام مسجلة" : "لا مهام مفتوحة", "سجل الأعمال الإدارية: تجديد توكيل، إعلان، مستندات، مواعيد.",
         '<div style="margin-top:12px"><button class="btn pri" data-act="new-task">إضافة مهمة</button></div>')) +
     "</div></div>";
   return h;
@@ -2194,7 +2200,7 @@ Sync.pull = function (cb) {
 boot();
 
 /* ===== منع النسخة القديمة ===== */
-const BUILD_STAMP = "2026-12-11T18:20";
+const BUILD_STAMP = "2026-12-11T18:30";
 (function () {
   try {
     if ("serviceWorker" in navigator) {
