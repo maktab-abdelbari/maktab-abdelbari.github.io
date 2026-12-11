@@ -2045,6 +2045,26 @@ function boot() {
   }
 }
 boot();
+
+/* ===== منع النسخة القديمة ===== */
+const BUILD_STAMP = "2026-12-11T15:00";
+(function () {
+  try {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (r) { try { r.update(); } catch (e) {} }).catch(function () {});
+      let once = false;
+      navigator.serviceWorker.addEventListener("controllerchange", function () {
+        if (once) return; once = true; location.reload();
+      });
+    }
+    fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.v || j.v === BUILD_STAMP) return;
+      if (sessionStorage.getItem("mkt_reloaded") === j.v) return;
+      sessionStorage.setItem("mkt_reloaded", j.v);
+      location.replace(location.pathname + "?v=" + encodeURIComponent(j.v));
+    }).catch(function () {});
+  } catch (e) {}
+})();
 </script>
 </body>
 </html>
