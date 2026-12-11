@@ -936,7 +936,7 @@ function afterAuth() {
       if (gate.need) return;
       if (document.querySelector(".mask") || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) return;
       Sync.pull(changed => { if (changed) render(); autoPushLocal(); });
-    }, 45000);
+    }, 5000);
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !gate.need) Sync.pull(() => { render(); autoPushLocal(); }); });
 }
@@ -2086,7 +2086,7 @@ function boot() {
 boot();
 
 /* ===== منع النسخة القديمة ===== */
-const BUILD_STAMP = "2026-12-11T15:16";
+const BUILD_STAMP = "2026-12-11T15:18";
 (function () {
   try {
     if ("serviceWorker" in navigator) {
