@@ -694,14 +694,9 @@ function sendDailyDigest() {
     if (r && r.ok) { db.settings.lastDigest = stamp; save(true); }
   });
 }
-function recoverBanner() {
-  const miss = localOnly();
-  if (!miss.length) return "";
-  return '<div class="banner" style="background:#fff8ea;border-color:#e6d5b4"><div class="ic">' + I.bell + "</div><div>" +
-    '<div class="b1">' + miss.length + " سجل موجود على هذا الجهاز ومش على السيرفر</div>" +
-    '<div class="b2">دي بيانات اتدخلت هنا ومحصلتش على السيرفر. اضغط الزر ترفعها وتتحفظ مع الباقي.</div></div>' +
-    '<div class="sp"></div><button class="btn sm pri" data-act="push-local">ارفع البيانات</button></div>';
-}
+function recoverBanner() { return ""; }
+/* الرفع بقى تلقائي وصامت: أي سجل على الجهاز ومش على السيرفر بيطلع لوحده، من غير شريط ولا زر. */
+function autoPushLocal() { try { if (localOnly().length) { Sync.push(); } } catch (e) {} }
 function caseById(id) { return db.cases.find(c => c.id === id && alive(c)); }
 function clientById(id) { return db.clients.find(c => c.id === id && alive(c)); }
 function caseName(c) { return c ? (c.no ? c.no + " · " + (c.clientName || "") : c.clientName || "قضية") : "بدون قضية"; }
@@ -927,17 +922,17 @@ function afterAuth() {
   Sync.pull(() => {
     render();
     // whatever this device holds and the server does not must go up, so every address and every account shows the same data
-    if (localOnly().length) { Sync.push(); toast("جارٍ رفع بيانات موجودة على هذا الجهاز…"); }
+    autoPushLocal();
     sendDailyDigest();
   });
   if (!Sync._timer) {
     Sync._timer = setInterval(() => {
       if (gate.need) return;
       if (document.querySelector(".mask") || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) return;
-      Sync.pull(changed => { if (changed) render(); });
+      Sync.pull(changed => { if (changed) render(); autoPushLocal(); });
     }, 45000);
   }
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && !gate.need) Sync.pull(() => render()); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !gate.need) Sync.pull(() => { render(); autoPushLocal(); }); });
 }
 
 /* ================= view: home ================= */
