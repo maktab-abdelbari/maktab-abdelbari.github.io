@@ -389,70 +389,7 @@ doLogin = function () {
   }).catch(function () { gate.busy = false; gate.err = "تعذر الاتصال بالسيرفر"; render(); });
 };
 
-Sync.push = function () {
-  if (!AUTH.ok || !AUTH.token) return;
-  if (Sync._busy) { Sync._again = true; return; }
-  Sync._busy = true;
-  Sync.setStatus("wait", "جارٍ الحفظ…");
-  const pushed = Sync._pushed || (Sync._pushed = {});
-  const jobs = [];
-  SB_COLLS.forEach(function (coll) {
-    (db[coll] || []).forEach(function (r) {
-      if (!r || !r.id) return;
-      const k = coll + "|" + r.id;
-      if (pushed[k] === (r.updatedAt || 0)) return;
-      jobs.push([coll, r, k]);
-    });
-  });
-  if (!jobs.length) { Sync._busy = false; Sync.setStatus("ok", "متزامن مع باقي الأجهزة"); return; }
-  let i = 0;
-  const next = function () {
-    if (i >= jobs.length) {
-      Sync._busy = false; db.settings.lastSync = nowMs();
-      Sync.setStatus("ok", "متزامن مع باقي الأجهزة");
-      if (Sync._again) { Sync._again = false; setTimeout(Sync.push, 700); }
-      return;
-    }
-    const job = jobs[i++], coll = job[0], r = job[1], k = job[2];
-    SB.push(AUTH.token, coll, r).then(function (res) {
-      if (res && res.ok) pushed[k] = r.updatedAt || 0;
-      next();
-    }).catch(function () { Sync._busy = false; Sync.setStatus("err", "تعذر الحفظ، سيتم إعادة المحاولة"); });
-  };
-  next();
-};
 
-Sync.pull = function (cb) {
-  if (!AUTH.ok || !AUTH.token) { if (cb) cb(false); return; }
-  const since = Sync._since || 0;
-  SB.pull(AUTH.token, since).then(function (d) {
-    if (!d || !d.ok) { Sync.setStatus("err", "تعذر التحديث"); if (cb) cb(false); return; }
-    let changed = false, max = since;
-    (d.records || []).forEach(function (row) {
-      const rec = row.data || {};
-      if (!rec.id) rec.id = row.id;
-      max = Math.max(max, row.updated_at || 0);
-      if (row.coll === "log") {
-        db.log = db.log || [];
-        if (!db.log.some(function (x) { return x.id === rec.id; })) { db.log.unshift(rec); changed = true; }
-        return;
-      }
-      db[row.coll] = db[row.coll] || [];
-      const cur = db[row.coll].filter(function (x) { return x.id === row.id; })[0];
-      if (!cur) { db[row.coll].push(rec); changed = true; }
-      else if ((row.updated_at || 0) >= (cur.updatedAt || 0)) {
-        if (JSON.stringify(cur) !== JSON.stringify(rec)) { Object.assign(cur, rec); changed = true; }
-      }
-      if (row.deleted && cur && !cur.del) { cur.del = true; changed = true; }
-      Sync.remoteIds = Sync.remoteIds || {};
-      Sync.remoteIds[row.coll + "|" + row.id] = 1;
-    });
-    Sync._since = max;
-    if (changed) { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
-    Sync.setStatus("ok", "متزامن مع باقي الأجهزة");
-    if (cb) cb(changed);
-  }).catch(function () { Sync.setStatus("err", "تعذر التحديث"); if (cb) cb(false); });
-};
 const REMOTE = !HOSTED && (location.protocol === "http:" || location.protocol === "https:");
 const ONLINE = HOSTED || REMOTE;
 const CODE_KEY = "maktab.code";
@@ -2188,10 +2125,74 @@ function boot() {
     });
   }
 }
+Sync.push = function () {
+  if (!AUTH.ok || !AUTH.token) return;
+  if (Sync._busy) { Sync._again = true; return; }
+  Sync._busy = true;
+  Sync.setStatus("wait", "جارٍ الحفظ…");
+  const pushed = Sync._pushed || (Sync._pushed = {});
+  const jobs = [];
+  SB_COLLS.forEach(function (coll) {
+    (db[coll] || []).forEach(function (r) {
+      if (!r || !r.id) return;
+      const k = coll + "|" + r.id;
+      if (pushed[k] === (r.updatedAt || 0)) return;
+      jobs.push([coll, r, k]);
+    });
+  });
+  if (!jobs.length) { Sync._busy = false; Sync.setStatus("ok", "متزامن مع باقي الأجهزة"); return; }
+  let i = 0;
+  const next = function () {
+    if (i >= jobs.length) {
+      Sync._busy = false; db.settings.lastSync = nowMs();
+      Sync.setStatus("ok", "متزامن مع باقي الأجهزة");
+      if (Sync._again) { Sync._again = false; setTimeout(Sync.push, 700); }
+      return;
+    }
+    const job = jobs[i++], coll = job[0], r = job[1], k = job[2];
+    SB.push(AUTH.token, coll, r).then(function (res) {
+      if (res && res.ok) pushed[k] = r.updatedAt || 0;
+      next();
+    }).catch(function () { Sync._busy = false; Sync.setStatus("err", "تعذر الحفظ، سيتم إعادة المحاولة"); });
+  };
+  next();
+};
+
+Sync.pull = function (cb) {
+  if (!AUTH.ok || !AUTH.token) { if (cb) cb(false); return; }
+  const since = Sync._since || 0;
+  SB.pull(AUTH.token, since).then(function (d) {
+    if (!d || !d.ok) { Sync.setStatus("err", "تعذر التحديث"); if (cb) cb(false); return; }
+    let changed = false, max = since;
+    (d.records || []).forEach(function (row) {
+      const rec = row.data || {};
+      if (!rec.id) rec.id = row.id;
+      max = Math.max(max, row.updated_at || 0);
+      if (row.coll === "log") {
+        db.log = db.log || [];
+        if (!db.log.some(function (x) { return x.id === rec.id; })) { db.log.unshift(rec); changed = true; }
+        return;
+      }
+      db[row.coll] = db[row.coll] || [];
+      const cur = db[row.coll].filter(function (x) { return x.id === row.id; })[0];
+      if (!cur) { db[row.coll].push(rec); changed = true; }
+      else if ((row.updated_at || 0) >= (cur.updatedAt || 0)) {
+        if (JSON.stringify(cur) !== JSON.stringify(rec)) { Object.assign(cur, rec); changed = true; }
+      }
+      if (row.deleted && cur && !cur.del) { cur.del = true; changed = true; }
+      Sync.remoteIds = Sync.remoteIds || {};
+      Sync.remoteIds[row.coll + "|" + row.id] = 1;
+    });
+    Sync._since = max;
+    if (changed) { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
+    Sync.setStatus("ok", "متزامن مع باقي الأجهزة");
+    if (cb) cb(changed);
+  }).catch(function () { Sync.setStatus("err", "تعذر التحديث"); if (cb) cb(false); });
+};
 boot();
 
 /* ===== منع النسخة القديمة ===== */
-const BUILD_STAMP = "2026-12-11T17:57";
+const BUILD_STAMP = "2026-12-11T18:02";
 (function () {
   try {
     if ("serviceWorker" in navigator) {
