@@ -943,7 +943,7 @@ function afterAuth() {
       if (gate.need) return;
       if (document.querySelector(".mask") || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) return;
       Sync.pull(changed => { if (changed) render(); autoPushLocal(); });
-    }, 5000);
+    }, 2000);
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !gate.need) Sync.pull(() => { render(); autoPushLocal(); }); });
 }
@@ -2079,8 +2079,8 @@ function boot() {
   let saved = "";
   try { saved = localStorage.getItem(CODE_KEY) || ""; } catch (e) {}
   if (saved) {
-    api({ action: "login", token: loginAlias(saved), device: DEV, label: DEVL }, r => {
-      if (r && r.ok) { AUTH = { ok: true, name: r.name, role: r.role, title: r.title || "", code: saved }; afterAuth(); }
+    SB.login(loginAlias(saved), DEV).then(r => {
+      if (r && r.ok) { AUTH = { ok: true, name: r.name, role: r.role, title: r.title || "", code: saved, token: r.token }; try { localStorage.setItem("maktab.sbtoken", r.token); } catch (e) {} afterAuth(); }
       else if (r && r.err === "pending") { gate.need = true; gate.mode = "pending"; gate.err = ""; render(); }
       else { gate.need = true; gate.mode = "login"; gate.err = r && r.err === "auth" ? "الاسم غير صحيح" : ""; render(); }
     });
@@ -2093,7 +2093,7 @@ function boot() {
 boot();
 
 /* ===== منع النسخة القديمة ===== */
-const BUILD_STAMP = "2026-12-11T17:38";
+const BUILD_STAMP = "2026-12-11T17:52";
 (function () {
   try {
     if ("serviceWorker" in navigator) {
@@ -2161,6 +2161,105 @@ const BUILD_STAMP = "2026-12-11T17:38";
     if (e.key === "F5" || (e.ctrlKey && k === "r") || (e.metaKey && k === "r")) { e.preventDefault(); hardReload(); }
   });
 })();
+
+/* ===== Supabase transport: the app reads and writes the database directly ===== */
+const SB = {
+  url: "https://tnugamwwisbqoqvhdfzo.supabase.co/rest/v1/rpc/",
+  key: "sb_publishable_rJOapUkjU0hZinbtgv3t9Q_MVvji02e",
+  call(name, body) {
+    return fetch(SB.url + name, {
+      method: "POST",
+      headers: { apikey: SB.key, Authorization: "Bearer " + SB.key, "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }).then(function (r) { return r.json(); });
+  },
+  login(code, device) { return SB.call("maktab_login", { p_code: String(code || ""), p_device: String(device || "") }); },
+  pull(token, since) { return SB.call("maktab_pull", { p_token: token, p_since: since || 0 }); },
+  push(token, coll, rec) { return SB.call("maktab_push", { p_token: token, p_coll: coll, p_id: rec.id, p_data: rec }); }
+};
+const SB_COLLS = ["cases", "clients", "sessions", "tasks", "payments", "docs", "poas"];
+
+doLogin = function () {
+  let v = ($("#authCode") || {}).value || "";
+  if (!v.trim()) { try { v = localStorage.getItem("maktab.lastname") || ""; } catch (e) { v = ""; } }
+  v = loginAlias(v);
+  if (!v.trim()) return;
+  try { localStorage.setItem("maktab.lastname", v.trim()); } catch (e) {}
+  gate.busy = true; gate.err = ""; render();
+  SB.login(v.trim(), DEV).then(function (r) {
+    gate.busy = false;
+    if (r && r.ok) {
+      AUTH = { ok: true, name: r.name, role: r.role, title: r.title || "", code: v.trim(), token: r.token };
+      try { localStorage.setItem(CODE_KEY, v.trim()); localStorage.setItem("maktab.sbtoken", r.token); } catch (e) {}
+      gate.need = false; afterAuth();
+    } else { gate.err = "الاسم غير صحيح"; render(); }
+  }).catch(function () { gate.busy = false; gate.err = "تعذر الاتصال بالسيرفر"; render(); });
+};
+
+Sync.push = function () {
+  if (!AUTH.ok || !AUTH.token) return;
+  if (Sync._busy) { Sync._again = true; return; }
+  Sync._busy = true;
+  Sync.setStatus("wait", "جارٍ الحفظ…");
+  const pushed = Sync._pushed || (Sync._pushed = {});
+  const jobs = [];
+  SB_COLLS.forEach(function (coll) {
+    (db[coll] || []).forEach(function (r) {
+      if (!r || !r.id) return;
+      const k = coll + "|" + r.id;
+      if (pushed[k] === (r.updatedAt || 0)) return;
+      jobs.push([coll, r, k]);
+    });
+  });
+  if (!jobs.length) { Sync._busy = false; Sync.setStatus("ok", "متزامن مع باقي الأجهزة"); return; }
+  let i = 0;
+  const next = function () {
+    if (i >= jobs.length) {
+      Sync._busy = false; db.settings.lastSync = nowMs();
+      Sync.setStatus("ok", "متزامن مع باقي الأجهزة");
+      if (Sync._again) { Sync._again = false; setTimeout(Sync.push, 700); }
+      return;
+    }
+    const job = jobs[i++], coll = job[0], r = job[1], k = job[2];
+    SB.push(AUTH.token, coll, r).then(function (res) {
+      if (res && res.ok) pushed[k] = r.updatedAt || 0;
+      next();
+    }).catch(function () { Sync._busy = false; Sync.setStatus("err", "تعذر الحفظ، سيتم إعادة المحاولة"); });
+  };
+  next();
+};
+
+Sync.pull = function (cb) {
+  if (!AUTH.ok || !AUTH.token) { if (cb) cb(false); return; }
+  const since = Sync._since || 0;
+  SB.pull(AUTH.token, since).then(function (d) {
+    if (!d || !d.ok) { Sync.setStatus("err", "تعذر التحديث"); if (cb) cb(false); return; }
+    let changed = false, max = since;
+    (d.records || []).forEach(function (row) {
+      const rec = row.data || {};
+      if (!rec.id) rec.id = row.id;
+      max = Math.max(max, row.updated_at || 0);
+      if (row.coll === "log") {
+        db.log = db.log || [];
+        if (!db.log.some(function (x) { return x.id === rec.id; })) { db.log.unshift(rec); changed = true; }
+        return;
+      }
+      db[row.coll] = db[row.coll] || [];
+      const cur = db[row.coll].filter(function (x) { return x.id === row.id; })[0];
+      if (!cur) { db[row.coll].push(rec); changed = true; }
+      else if ((row.updated_at || 0) >= (cur.updatedAt || 0)) {
+        if (JSON.stringify(cur) !== JSON.stringify(rec)) { Object.assign(cur, rec); changed = true; }
+      }
+      if (row.deleted && cur && !cur.del) { cur.del = true; changed = true; }
+      Sync.remoteIds = Sync.remoteIds || {};
+      Sync.remoteIds[row.coll + "|" + row.id] = 1;
+    });
+    Sync._since = max;
+    if (changed) { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
+    Sync.setStatus("ok", "متزامن مع باقي الأجهزة");
+    if (cb) cb(changed);
+  }).catch(function () { Sync.setStatus("err", "تعذر التحديث"); if (cb) cb(false); });
+};
 </script>
 </body>
 </html>
