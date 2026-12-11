@@ -1784,22 +1784,42 @@ function exportModal() {
   const json = JSON.stringify(db, null, 1);
   openModal("نسخة احتياطية", '<p style="margin:0 0 10px;font-size:13.5px;color:#5d5b54">النسخة تحتوي كل بيانات المكتب. احفظها في مكان آمن.</p>' +
     '<textarea id="expTxt" style="width:100%;height:220px;font-family:monospace;font-size:11.5px;direction:ltr" readonly>' + esc(json) + "</textarea>",
-    '<button class="btn pri" data-act="do-export">تنزيل الملف</button><button class="btn" data-act="close-modal">إغلاق</button>');
+    '<button class="btn pri" data-act="do-export">تنزيل الملف</button><button class="btn" data-act="do-share">مشاركة</button><button class="btn" data-act="close-modal">إغلاق</button>');
+}
+function backupFileName() { return "maktab-backup-" + todayISO() + ".json"; }
+function backupFile() {
+  try { return new File([JSON.stringify(db, null, 1)], backupFileName(), { type: "application/json" }); } catch (e) { return null; }
 }
 function doExport() {
   const json = JSON.stringify(db, null, 1);
+  const f = backupFile();
+  if (f && navigator.canShare && navigator.canShare({ files: [f] })) {
+    navigator.share({ files: [f], title: "نسخة احتياطية — المكتب" }).then(function () { toast("تم"); }).catch(function () { downloadBackup(json); });
+    return;
+  }
+  downloadBackup(json);
+}
+function downloadBackup(json) {
   try {
     const blob = new Blob([json], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "maktab-backup-" + todayISO() + ".json";
+    a.download = backupFileName();
+    a.rel = "noopener";
     document.body.appendChild(a); a.click(); a.remove();
-    toast("تم تجهيز الملف");
+    setTimeout(function () { try { URL.revokeObjectURL(a.href); } catch (e) {} }, 4000);
+    toast("تم تجهيز الملف — لو مفيش ملف نزل، استخدم «مشاركة»");
   } catch (e) { toast("انسخ النص من المربع"); }
 }
+function doShareBackup() {
+  const f = backupFile();
+  if (!f || !navigator.canShare || !navigator.canShare({ files: [f] })) { downloadBackup(JSON.stringify(db, null, 1)); return; }
+  navigator.share({ files: [f], title: "نسخة احتياطية — المكتب" }).then(function () { toast("تم"); }).catch(function () {});
+}
 function importModal() {
-  openModal("استعادة نسخة", '<p style="margin:0 0 10px;font-size:13.5px;color:#5d5b54">الصق محتوى ملف النسخة الاحتياطية. سيتم دمج القضايا والجلسات مع الموجود.</p>' +
-    '<textarea id="impTxt" style="width:100%;height:200px;font-family:monospace;font-size:11.5px;direction:ltr" placeholder="{...}"></textarea>',
+  openModal("استعادة نسخة", '<p style="margin:0 0 10px;font-size:13.5px;color:#5d5b54">اختار ملف النسخة الاحتياطية من الموبايل، أو الصق محتواه تحت. الاستعادة بتضيف وتحدّث، ومش بتمسح أي حاجة موجودة.</p>' +
+    '<input type="file" id="impFile" accept=".json,application/json,text/plain" style="width:100%;margin:0 0 10px">' +
+    '<textarea id="impTxt" style="width:100%;height:180px;font-family:monospace;font-size:11.5px;direction:ltr" placeholder="{...}"></textarea>',
     '<button class="btn pri" data-act="do-import">استعادة</button><button class="btn" data-act="close-modal">إلغاء</button>');
 }
 function doImport() {
@@ -1811,6 +1831,18 @@ function doImport() {
 }
 
 /* ================= events ================= */
+document.addEventListener("change", e => {
+  if (!e.target || e.target.id !== "impFile" || !e.target.files || !e.target.files[0]) return;
+  const fr = new FileReader();
+  fr.onload = function () {
+    try {
+      const d = JSON.parse(String(fr.result || ""));
+      if (!d || !d.v) throw 0;
+      mergeRemote(d); save(); closeModal(); toast("تمت الاستعادة");
+    } catch (err) { toast("الملف غير صالح"); }
+  };
+  fr.readAsText(e.target.files[0]);
+});
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-act]");
   if (!t) return;
@@ -1846,6 +1878,7 @@ document.addEventListener("click", e => {
     case "export": exportModal(); break;
     case "do-export": doExport(); break;
     case "import": importModal(); break;
+    case "do-share": doShareBackup(); break;
     case "do-import": doImport(); break;
     case "sync-now": Sync.pull(() => render()); toast("تمت المزامنة"); break;
     case "save-office": break;
@@ -2047,7 +2080,7 @@ function boot() {
 boot();
 
 /* ===== منع النسخة القديمة ===== */
-const BUILD_STAMP = "2026-12-11T15:00";
+const BUILD_STAMP = "2026-12-11T15:05";
 (function () {
   try {
     if ("serviceWorker" in navigator) {
