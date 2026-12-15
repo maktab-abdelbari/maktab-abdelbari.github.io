@@ -704,11 +704,11 @@ function digestLocal(offset) {
     .sort((a, b) => (a.time || "99").localeCompare(b.time || "99"))
     .map(s => {
       const c = caseById(s.caseId) || {};
-      return { time: s.time || "", court: s.court || c.court || "", circuit: s.circuit || "", kind: s.kind || "",
+      return { time: s.time || "", court: s.court || c.court || "", circuit: (s.circuit && s.circuit.indexOf("دائرة") < 0 ? "دائرة " + s.circuit : (s.circuit || "")), kind: s.kind || "",
         no: c.no || "", client: clientNameOf(c), opponent: c.opponent || "" };
     });
   const head = (offset === 0 ? "جلسات اليوم" : "جلسات الغد") + " · " + AR_DAYS[d.getDay()] + " " + d.getDate() + " " + AR_MONTHS[d.getMonth()];
-  const lines = items.map((it, i) => [(i + 1) + ")", it.time, it.court, it.circuit ? "دائرة " + it.circuit : "",
+  const lines = items.map((it, i) => [(i + 1) + ")", it.time, it.court, it.circuit || "",
     it.no ? "ملف " + it.no : "", it.client, it.opponent ? "ضد " + it.opponent : "", it.kind].filter(Boolean).join(" · "));
   return {
     date: key, count: items.length, head: head,
@@ -2212,7 +2212,7 @@ Sync.pull = function (cb) {
 boot();
 
 /* ===== منع النسخة القديمة ===== */
-const BUILD_STAMP = "2026-12-15T03:45";
+const BUILD_STAMP = "2026-12-15T03:50";
 (function () {
   try {
     if ("serviceWorker" in navigator) {
