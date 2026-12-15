@@ -354,7 +354,7 @@ const I = {
 const KEY = "maktab.db.v2";
 const ADDR = "كفر سعد - شارع ناصر - بجوار فودافون\nدمياط الجديده - نهايه شارع الصعيدي - بجانب كشري جدو";
 const HOSTED = (typeof google !== "undefined" && google.script && google.script.run) ? true : false;
-const API = "https://script.google.com/macros/s/AKfycbyBhHm2jsAXBCJM6zJx18t0I5fDlwuU8ecVMJR276snBAb-nyEWFdjv2xec8NHyE4IBUA/exec";
+const API = "https://script.google.com/macros/s/AKfycbymga49Sc4a8H3S9xc6DJ6JzNL7zMHkVelNm4ZXJWOyBhyKw_JYWJ7hbMf23MvxsBDH9A/exec";
 /* ===== Supabase transport: the app reads and writes the database directly ===== */
 const SB = {
   url: "https://tnugamwwisbqoqvhdfzo.supabase.co/rest/v1/rpc/",
@@ -726,12 +726,24 @@ function digestCard() {
     '<button class="btn sm" data-act="digest-cal">أضفها للتقويم وابعت الدعوات</button>' +
     '<button class="btn sm ghost" data-act="digest-wa">ابعت على واتساب</button></div></div></div>';
 }
+function digestPayload(offset) {
+  const dg = digestLocal(offset);
+  const title = dg.head + (dg.count ? " · " + dg.count + (dg.count === 1 ? " جلسة" : " جلسات") : "");
+  return JSON.stringify({ date: dg.date, count: dg.count, title: title, text: dg.text });
+}
+function pushDigestCal(offset, guests, cb) {
+  fetch(API, {
+    method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ action: "digestpost", token: AUTH.code, device: DEV, save: "1",
+      guests: guests || "", payload: digestPayload(offset) })
+  }).then(r => r.json()).then(j => cb(j)).catch(() => cb(null));
+}
 function sendDailyDigest() {
   if (!AUTH.ok || !ONLINE) return;
   const dg = digestLocal(1);
   const stamp = todayISO();
   if (!dg.count || db.settings.lastDigest === stamp) return;
-  api({ action: "digest", token: AUTH.code, device: DEV, save: "1", guests: db.office.digestEmails || "" }, r => {
+  pushDigestCal(1, db.office.digestEmails || "", r => {
     if (r && r.ok) { db.settings.lastDigest = stamp; save(true); }
   });
 }
@@ -1987,7 +1999,7 @@ document.addEventListener("click", e => {
     case "digest-cal": {
       const dg = digestLocal(1);
       if (!dg.count) { toast("مفيش جلسات بكرة"); break; }
-      api({ action: "digest", token: AUTH.code, device: DEV, save: "1", guests: db.office.digestEmails || "" }, r => {
+      pushDigestCal(1, db.office.digestEmails || "", r => {
         if (r && r.ok && r.calendar && r.calendar.ok) {
           addLog("أضاف ملخص جلسات الغد للتقويم"); save();
           toast(r.calendar.guests ? "تمت الإضافة للتقويم واتبعثت الدعوات" : "تمت الإضافة للتقويم");
@@ -2200,7 +2212,7 @@ Sync.pull = function (cb) {
 boot();
 
 /* ===== منع النسخة القديمة ===== */
-const BUILD_STAMP = "2026-12-11T18:30";
+const BUILD_STAMP = "2026-12-15T03:45";
 (function () {
   try {
     if ("serviceWorker" in navigator) {
