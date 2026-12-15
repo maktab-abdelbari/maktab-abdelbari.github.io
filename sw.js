@@ -1,5 +1,5 @@
 /* كاش بسيط: الشبكة الأول، والكاش لو النت قطع. أي نسخة جديدة بتاخد مكان القديمة على طول. */
-const CACHE = "maktab-2026-12-11T18:30";
+const CACHE = "maktab-2026-12-15T03:45";
 self.addEventListener("install", function () { self.skipWaiting(); });
 self.addEventListener("activate", function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
