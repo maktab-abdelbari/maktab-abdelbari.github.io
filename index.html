@@ -919,7 +919,7 @@ function authScreen() {
     ? field("اسمك", '<input id="authName" placeholder="مثال: فتحي صلاح الدين">') +
       field("كلمة السر", '<input id="authCode" type="password" placeholder="٦ حروف أو أرقام على الأقل">', "دي كلمة السر بتاعتك كمدير للمكتب. من بعدها كل شخص له كلمة سر خاصة.") +
       field("تأكيد كلمة السر", '<input id="authCode2" type="password">')
-    : field("اسم المستخدم أو كلمة السر", '<input id="authCode" placeholder="مثال: FATHY" style="direction:ltr;text-align:center;font-size:16px;letter-spacing:1px">', "اكتب الاسم المخصص لك في المكتب. الحروف الكبيرة والصغيرة واحد.");
+    : field("اسم المستخدم أو كلمة السر", '<input id="authCode" placeholder="اسمك المسجل في المكتب" style="direction:rtl;text-align:center;font-size:17px">', "اكتب الاسم المخصص لك في المكتب. الحروف الكبيرة والصغيرة واحد.");
   return '<div class="authwrap"><div class="authcard">' +
     '<img class="authlogo" src="' + logoDark() + '" alt="مكتب المستشار محمد عبد الباري">' +
     '<div class="authTitle">' + (setup ? "أول مرة: كلمة سر المدير" : "الدخول للمكتب") + "</div>" +
@@ -1919,19 +1919,19 @@ document.addEventListener("click", e => {
     case "quick-add": openQuickAdd(); break;
     case "new-case": closeModal(); openCaseForm(); break;
     case "edit-case": closeModal(); openCaseForm(id); break;
-    case "del-case": askConfirm("حذف القضية نهائيًا مع جلساتها ومهامها؟", () => { closeModal(); deleteCaseCascade(id); go("#/cases"); }); break;
+    case "del-case": askConfirm("نقل القضية للمحذوفات مع جلساتها ومهامها؟ تقدر ترجعها من المحذوفات في أي وقت.", () => { closeModal(); deleteCaseCascade(id); go("#/cases"); }); break;
     case "save-case": saveCase($('[data-form="case"]')); break;
     case "new-session": closeModal(); openSessionForm(null, t.dataset.case); break;
     case "edit-session": openSessionForm(id); break;
-    case "del-session": askConfirm("حذف الجلسة؟", () => { softDelete("sessions", id); closeModal(); }); break;
+    case "del-session": askConfirm("نقل الجلسة للمحذوفات؟ تقدر ترجعها في أي وقت.", () => { softDelete("sessions", id); closeModal(); }); break;
     case "save-session": saveSession($('[data-form="session"]')); break;
     case "new-task": closeModal(); openTaskForm(null, t.dataset.case); break;
     case "save-task": saveTask($('[data-form="task"]')); break;
-    case "del-task": askConfirm("حذف المهمة؟", () => { softDelete("tasks", id); closeModal(); }); break;
+    case "del-task": askConfirm("نقل المهمة للمحذوفات؟ تقدر ترجعها في أي وقت.", () => { softDelete("tasks", id); closeModal(); }); break;
     case "toggle-task": { const x = db.tasks.find(y => y.id === id); if (x) { keepVersion(x); x.done = !x.done; stamp(x); addLog((x.done ? "أنجز مهمة: " : "أعاد فتح مهمة: ") + x.title); save(); } break; }
     case "new-client": closeModal(); openClientForm(); break;
     case "save-client": saveClient($('[data-form="client"]')); break;
-    case "del-client": askConfirm("حذف الموكل؟ القضايا تبقى كما هي.", () => { softDelete("clients", id); closeModal(); }); break;
+    case "del-client": askConfirm("نقل الموكل للمحذوفات؟ القضايا تبقى كما هي، وتقدر ترجعه في أي وقت.", () => { softDelete("clients", id); closeModal(); }); break;
     case "new-payment": closeModal(); openPaymentForm(t.dataset.case); break;
     case "save-payment": savePayment($('[data-form="payment"]')); break;
     case "open-case": go("#/case/" + id); break;
@@ -2212,7 +2212,7 @@ Sync.pull = function (cb) {
 boot();
 
 /* ===== منع النسخة القديمة ===== */
-const BUILD_STAMP = "2026-12-15T03:50";
+const BUILD_STAMP = "2026-12-17T13:36";
 (function () {
   try {
     if ("serviceWorker" in navigator) {
